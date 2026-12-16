@@ -140,10 +140,10 @@ describe('BeneficiaryNovaSolicitacao', () => {
 
     // Fill required fields
     fireEvent.change(screen.getByLabelText(/Tipo de exame\/procedimento/i), {
-      target: { value: 'Consulta' },
+      target: { value: 'Exame de imagem' },
     });
     fireEvent.change(screen.getByLabelText(/Prestador/i), {
-      target: { value: 'Hospital Municipal Rocha Faria' },
+      target: { value: 'Outros' },
     });
     fireEvent.change(screen.getByLabelText(/Email para contato/i), {
       target: { value: 'joao@exemplo.com' },
@@ -165,10 +165,10 @@ describe('BeneficiaryNovaSolicitacao', () => {
 
     // Fill form
     fireEvent.change(screen.getByLabelText(/Tipo de exame\/procedimento/i), {
-      target: { value: 'Consulta' },
+      target: { value: 'Exame de imagem' },
     });
     fireEvent.change(screen.getByLabelText(/Prestador/i), {
-      target: { value: 'Hospital Municipal Rocha Faria' },
+      target: { value: 'Outros' },
     });
     fireEvent.change(screen.getByLabelText(/Email para contato/i), {
       target: { value: 'joao@exemplo.com' },
@@ -198,10 +198,10 @@ describe('BeneficiaryNovaSolicitacao', () => {
 
     // Fill form
     fireEvent.change(screen.getByLabelText(/Tipo de exame\/procedimento/i), {
-      target: { value: 'Consulta' },
+      target: { value: 'Exame de imagem' },
     });
     fireEvent.change(screen.getByLabelText(/Prestador/i), {
-      target: { value: 'Hospital Municipal Rocha Faria' },
+      target: { value: 'Outros' },
     });
     fireEvent.change(screen.getByLabelText(/Email para contato/i), {
       target: { value: 'joao@exemplo.com' },
@@ -219,8 +219,8 @@ describe('BeneficiaryNovaSolicitacao', () => {
     });
 
     // Form data is preserved
-    expect(screen.getByLabelText(/Tipo de exame\/procedimento/i)).toHaveValue('Consulta');
-    expect(screen.getByLabelText(/Prestador/i)).toHaveValue('Hospital Municipal Rocha Faria');
+    expect(screen.getByLabelText(/Tipo de exame\/procedimento/i)).toHaveValue('Exame de imagem');
+    expect(screen.getByLabelText(/Prestador/i)).toHaveValue('Outros');
   });
 
   it('shows error when submitting without email', () => {
@@ -228,10 +228,10 @@ describe('BeneficiaryNovaSolicitacao', () => {
     renderComponent();
 
     fireEvent.change(screen.getByLabelText(/Tipo de exame\/procedimento/i), {
-      target: { value: 'Consulta' },
+      target: { value: 'Exame de imagem' },
     });
     fireEvent.change(screen.getByLabelText(/Prestador/i), {
-      target: { value: 'Hospital Municipal Rocha Faria' },
+      target: { value: 'Outros' },
     });
     const validFile = createMockFile('pedido.pdf', 1024, 'application/pdf');
     fireEvent.change(screen.getByLabelText(/Pedido médico/i), { target: { files: [validFile] } });

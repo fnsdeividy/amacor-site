@@ -14,20 +14,21 @@ describe('stateMachine - integração com histórico de eventos', () => {
   describe('validarTransicao - guard para registro de eventos', () => {
     it('não lança erro para transição válida (permite registro de evento)', () => {
       // Toda transição válida deve passar sem erro, habilitando registro no histórico
-      expect(() => validarTransicao('Pendente de análise', 'Enviada ao CRM')).not.toThrow();
-      expect(() => validarTransicao('Recebida', 'Pendente de análise')).not.toThrow();
-      expect(() => validarTransicao('Enviada ao CRM', 'Em análise')).not.toThrow();
-      expect(() => validarTransicao('Em análise', 'Autorizada')).not.toThrow();
-      expect(() => validarTransicao('Em análise', 'Negada')).not.toThrow();
+      expect(() => validarTransicao('Recebida', 'Em processamento')).not.toThrow();
+      expect(() => validarTransicao('Em processamento', 'Enviada ao CRM')).not.toThrow();
+      expect(() => validarTransicao('Enviada ao CRM', 'Em processamento')).not.toThrow();
+      expect(() => validarTransicao('Em processamento', 'Autorizada')).not.toThrow();
+      expect(() => validarTransicao('Em processamento', 'Negada')).not.toThrow();
     });
 
     it('lança TransicaoInvalidaError para transição inválida (bloqueia registro de evento)', () => {
       expect(() => validarTransicao('Autorizada', 'Cancelada')).toThrow(TransicaoInvalidaError);
-      expect(() => validarTransicao('Negada', 'Em análise')).toThrow(TransicaoInvalidaError);
+      expect(() => validarTransicao('Negada', 'Em processamento')).toThrow(TransicaoInvalidaError);
       expect(() => validarTransicao('Cancelada', 'Recebida')).toThrow(TransicaoInvalidaError);
     });
 
     it('TransicaoInvalidaError contém informações para mensagem de erro (HTTP 422)', () => {
+      expect.assertions(6);
       try {
         validarTransicao('Autorizada', 'Cancelada');
       } catch (error) {
@@ -42,14 +43,15 @@ describe('stateMachine - integração com histórico de eventos', () => {
     });
 
     it('mensagem de erro inclui transições permitidas quando existem', () => {
+      expect.assertions(4);
       try {
-        validarTransicao('Pendente de análise', 'Autorizada');
+        validarTransicao('Recebida', 'Autorizada');
       } catch (error) {
         const err = error as TransicaoInvalidaError;
         expect(err.statusCode).toBe(422);
-        expect(err.transicoesPermitidas).toContain('Enviada ao CRM');
+        expect(err.transicoesPermitidas).toContain('Em processamento');
         expect(err.transicoesPermitidas).toContain('Cancelada');
-        expect(err.userMessage).toContain('Enviada ao CRM');
+        expect(err.userMessage).toContain('Em processamento');
       }
     });
   });
@@ -78,15 +80,15 @@ describe('stateMachine - integração com histórico de eventos', () => {
   });
 
   describe('criação de solicitação registra evento tipo "criacao"', () => {
-    it('status inicial "Pendente de análise" permite transições (não é terminal)', () => {
-      // A criação coloca a solicitação com status "Pendente de análise"
-      // que é o ponto de partida para o fluxo
-      expect(isStatusTerminal('Pendente de análise')).toBe(false);
-      expect(getTransicoesPermitidas('Pendente de análise').length).toBeGreaterThan(0);
+    it('status inicial "Em processamento" permite transições (não é terminal)', () => {
+      // A criação coloca a solicitação com status "Em processamento"
+      // (migração 005), que é o ponto de partida para o fluxo
+      expect(isStatusTerminal('Em processamento')).toBe(false);
+      expect(getTransicoesPermitidas('Em processamento').length).toBeGreaterThan(0);
     });
 
-    it('"Pendente de análise" permite ir para "Enviada ao CRM" e "Cancelada"', () => {
-      const permitidas = getTransicoesPermitidas('Pendente de análise');
+    it('"Em processamento" permite ir para "Enviada ao CRM" e "Cancelada"', () => {
+      const permitidas = getTransicoesPermitidas('Em processamento');
       expect(permitidas).toContain('Enviada ao CRM');
       expect(permitidas).toContain('Cancelada');
     });
