@@ -233,6 +233,7 @@ router.post(
         codigoBeneficiario: (req.body.codigoBeneficiario as string).trim(),
         nomeBeneficiario: (req.body.nomeBeneficiario as string).trim(),
         cpfCnpj: (req.body.cpfCnpj as string).trim(),
+        email: (req.body.email as string).trim(),
         plano: req.body.plano
           ? (req.body.plano as string).trim()
           : '',
@@ -292,6 +293,9 @@ router.post(
         cpfCnpj: req.body.cpfCnpj
           ? (req.body.cpfCnpj as string).trim()
           : '',
+        email: req.body.email
+          ? (req.body.email as string).trim()
+          : undefined,
         plano: req.body.plano
           ? (req.body.plano as string).trim()
           : '',
