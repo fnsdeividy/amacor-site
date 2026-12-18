@@ -3,8 +3,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import BeneficiaryNovaSolicitacao, { validateFile } from './BeneficiaryNovaSolicitacao';
 import * as AuthContext from '../../contexts/AuthContext';
+import * as api from '../../services/api';
 
 declare const global: { fetch: ReturnType<typeof vi.fn> };
+
+vi.mock('../../services/api', () => ({
+  getDadosBeneficiario: vi.fn(),
+}));
 
 // Mock useAuth
 vi.mock('../../contexts/AuthContext', () => ({
@@ -69,6 +74,7 @@ describe('BeneficiaryNovaSolicitacao', () => {
   };
 
   beforeEach(() => {
+    vi.mocked(api.getDadosBeneficiario).mockReset().mockResolvedValue({});
     vi.mocked(AuthContext.useAuth).mockReturnValue({
       session: mockSession,
       isLoading: false,
@@ -95,6 +101,7 @@ describe('BeneficiaryNovaSolicitacao', () => {
     expect(screen.getByLabelText(/Tipo de exame\/procedimento/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Prestador/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Pedido médico/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Email para contato/i)).toBeRequired();
     expect(screen.getByRole('button', { name: /Enviar Solicitação/i })).toBeInTheDocument();
   });
 
@@ -133,10 +140,13 @@ describe('BeneficiaryNovaSolicitacao', () => {
 
     // Fill required fields
     fireEvent.change(screen.getByLabelText(/Tipo de exame\/procedimento/i), {
-      target: { value: 'Consulta' },
+      target: { value: 'Exame de imagem' },
     });
     fireEvent.change(screen.getByLabelText(/Prestador/i), {
-      target: { value: 'Hospital Municipal Rocha Faria' },
+      target: { value: 'Outros' },
+    });
+    fireEvent.change(screen.getByLabelText(/Email para contato/i), {
+      target: { value: 'joao@exemplo.com' },
     });
 
     // Submit without file
@@ -155,10 +165,13 @@ describe('BeneficiaryNovaSolicitacao', () => {
 
     // Fill form
     fireEvent.change(screen.getByLabelText(/Tipo de exame\/procedimento/i), {
-      target: { value: 'Consulta' },
+      target: { value: 'Exame de imagem' },
     });
     fireEvent.change(screen.getByLabelText(/Prestador/i), {
-      target: { value: 'Hospital Municipal Rocha Faria' },
+      target: { value: 'Outros' },
+    });
+    fireEvent.change(screen.getByLabelText(/Email para contato/i), {
+      target: { value: 'joao@exemplo.com' },
     });
 
     const fileInput = screen.getByLabelText(/Pedido médico/i);
@@ -185,10 +198,13 @@ describe('BeneficiaryNovaSolicitacao', () => {
 
     // Fill form
     fireEvent.change(screen.getByLabelText(/Tipo de exame\/procedimento/i), {
-      target: { value: 'Consulta' },
+      target: { value: 'Exame de imagem' },
     });
     fireEvent.change(screen.getByLabelText(/Prestador/i), {
-      target: { value: 'Hospital Municipal Rocha Faria' },
+      target: { value: 'Outros' },
+    });
+    fireEvent.change(screen.getByLabelText(/Email para contato/i), {
+      target: { value: 'joao@exemplo.com' },
     });
 
     const fileInput = screen.getByLabelText(/Pedido médico/i);
@@ -203,8 +219,108 @@ describe('BeneficiaryNovaSolicitacao', () => {
     });
 
     // Form data is preserved
-    expect(screen.getByLabelText(/Tipo de exame\/procedimento/i)).toHaveValue('Consulta');
-    expect(screen.getByLabelText(/Prestador/i)).toHaveValue('Hospital Municipal Rocha Faria');
+    expect(screen.getByLabelText(/Tipo de exame\/procedimento/i)).toHaveValue('Exame de imagem');
+    expect(screen.getByLabelText(/Prestador/i)).toHaveValue('Outros');
+  });
+
+  it('shows error when submitting without email', () => {
+    global.fetch = vi.fn();
+    renderComponent();
+
+    fireEvent.change(screen.getByLabelText(/Tipo de exame\/procedimento/i), {
+      target: { value: 'Exame de imagem' },
+    });
+    fireEvent.change(screen.getByLabelText(/Prestador/i), {
+      target: { value: 'Outros' },
+    });
+    const validFile = createMockFile('pedido.pdf', 1024, 'application/pdf');
+    fireEvent.change(screen.getByLabelText(/Pedido médico/i), { target: { files: [validFile] } });
+
+    fireEvent.submit(screen.getByRole('button', { name: /Enviar Solicitação/i }).closest('form')!);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('obrigatório informar um email');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('shows error when email is invalid', () => {
+    global.fetch = vi.fn();
+    renderComponent();
+
+    fireEvent.change(screen.getByLabelText(/Email para contato/i), {
+      target: { value: 'email-invalido' },
+    });
+    fireEvent.submit(screen.getByRole('button', { name: /Enviar Solicitação/i }).closest('form')!);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('email válido');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('sends the email in the request body', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ numeroInterno: 7 }),
+    });
+    renderComponent();
+
+    fireEvent.change(screen.getByLabelText(/Email para contato/i), {
+      target: { value: '  joao@exemplo.com  ' },
+    });
+    const validFile = createMockFile('pedido.pdf', 1024, 'application/pdf');
+    fireEvent.change(screen.getByLabelText(/Pedido médico/i), { target: { files: [validFile] } });
+    fireEvent.submit(screen.getByRole('button', { name: /Enviar Solicitação/i }).closest('form')!);
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    const body = global.fetch.mock.calls[0][1].body as FormData;
+    expect(body.get('email')).toBe('joao@exemplo.com');
+  });
+
+  it('pre-fills the email with the one from the beneficiary profile', async () => {
+    vi.mocked(api.getDadosBeneficiario).mockResolvedValue({ Email: ' joao@cadastro.com ' });
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Email para contato/i)).toHaveValue('joao@cadastro.com');
+    });
+    expect(api.getDadosBeneficiario).toHaveBeenCalledWith({ parse: 'abc123', codigo: 'BEN001' });
+    expect(screen.getByText(/email do seu cadastro/i)).toBeInTheDocument();
+  });
+
+  it('lets the beneficiary change the pre-filled email', async () => {
+    vi.mocked(api.getDadosBeneficiario).mockResolvedValue({ Email: 'joao@cadastro.com' });
+    renderComponent();
+
+    const input = screen.getByLabelText(/Email para contato/i);
+    await waitFor(() => expect(input).toHaveValue('joao@cadastro.com'));
+
+    fireEvent.change(input, { target: { value: 'outro@exemplo.com' } });
+    expect(input).toHaveValue('outro@exemplo.com');
+    expect(screen.queryByText(/email do seu cadastro/i)).not.toBeInTheDocument();
+  });
+
+  it('does not overwrite an email typed before the profile loads', async () => {
+    let resolveDados: (d: Record<string, string>) => void = () => {};
+    vi.mocked(api.getDadosBeneficiario).mockReturnValue(
+      new Promise((resolve) => {
+        resolveDados = resolve;
+      })
+    );
+    renderComponent();
+
+    const input = screen.getByLabelText(/Email para contato/i);
+    fireEvent.change(input, { target: { value: 'digitado@exemplo.com' } });
+    resolveDados({ Email: 'joao@cadastro.com' });
+
+    await waitFor(() => expect(api.getDadosBeneficiario).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(input).toHaveValue('digitado@exemplo.com');
+  });
+
+  it('leaves the email empty when the profile has none or fails to load', async () => {
+    vi.mocked(api.getDadosBeneficiario).mockRejectedValue(new Error('falha'));
+    renderComponent();
+
+    await waitFor(() => expect(api.getDadosBeneficiario).toHaveBeenCalled());
+    expect(screen.getByLabelText(/Email para contato/i)).toHaveValue('');
   });
 
   it('redirects to login if not authenticated', () => {

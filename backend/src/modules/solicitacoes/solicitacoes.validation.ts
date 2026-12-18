@@ -2,6 +2,28 @@
  * Validações de entrada para o módulo de solicitações.
  */
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Valida o email de contato. Retorna mensagem de erro ou null.
+ */
+function validarEmail(email: unknown, obrigatorio: boolean): string | null {
+  if (email === undefined || email === null || (typeof email === 'string' && email.trim().length === 0)) {
+    return obrigatorio ? 'Email é obrigatório' : null;
+  }
+  if (typeof email !== 'string') {
+    return 'Email deve ser texto';
+  }
+  const valor = email.trim();
+  if (valor.length > 254) {
+    return 'Email deve ter no máximo 254 caracteres';
+  }
+  if (!EMAIL_REGEX.test(valor)) {
+    return 'Formato de email inválido';
+  }
+  return null;
+}
+
 export interface ValidationResult {
   valid: boolean;
   campos?: Record<string, string>;
@@ -35,6 +57,11 @@ export function validateCriarSolicitacao(body: unknown): ValidationResult {
     campos.cpfCnpj = 'CPF/CNPJ é obrigatório';
   } else if (data.cpfCnpj.trim().length > 18) {
     campos.cpfCnpj = 'CPF/CNPJ deve ter no máximo 18 caracteres';
+  }
+
+  const erroEmail = validarEmail(data.email, true);
+  if (erroEmail) {
+    campos.email = erroEmail;
   }
 
   if (!data.plano || typeof data.plano !== 'string' || data.plano.trim().length === 0) {
@@ -114,6 +141,12 @@ export function validateCriarSolicitacaoAdmin(body: unknown): ValidationResult {
     if (data.cpfCnpj.trim().length > 18) {
       campos.cpfCnpj = 'CPF/CNPJ deve ter no máximo 18 caracteres';
     }
+  }
+
+  // Email é opcional no balcão, mas se informado deve ser válido
+  const erroEmailAdmin = validarEmail(data.email, false);
+  if (erroEmailAdmin) {
+    campos.email = erroEmailAdmin;
   }
 
   if (data.plano !== undefined && data.plano !== null && data.plano !== '') {

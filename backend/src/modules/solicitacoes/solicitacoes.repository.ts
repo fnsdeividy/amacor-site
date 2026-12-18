@@ -15,6 +15,7 @@ export interface CriarSolicitacaoInput {
   codigoBeneficiario: string;
   nomeBeneficiario: string;
   cpfCnpj: string;
+  email?: string;
   plano: string;
   tipoExame: string;
   nomeExame: string;
@@ -76,6 +77,7 @@ interface SolicitacaoRow {
   codigo_beneficiario: string;
   nome_beneficiario: string;
   cpf_cnpj: string;
+  email: string | null;
   plano: string;
   tipo_exame: string;
   nome_exame: string;
@@ -127,6 +129,7 @@ function mapRowToSolicitacao(row: SolicitacaoRow): Solicitacao {
     codigoBeneficiario: row.codigo_beneficiario,
     nomeBeneficiario: row.nome_beneficiario,
     cpfCnpj: row.cpf_cnpj,
+    email: row.email ?? null,
     plano: row.plano,
     tipoExame: row.tipo_exame,
     nomeExame: row.nome_exame,
@@ -192,8 +195,8 @@ export async function criar(dados: CriarSolicitacaoInput): Promise<Solicitacao> 
       `INSERT INTO solicitacoes (
         codigo_beneficiario, nome_beneficiario, cpf_cnpj, plano,
         tipo_exame, nome_exame, prestador_nome, prestador_endereco,
-        status, enviado_crm, observacoes, protocolo
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        status, enviado_crm, observacoes, protocolo, email
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *`,
       [
         dados.codigoBeneficiario,
@@ -208,6 +211,7 @@ export async function criar(dados: CriarSolicitacaoInput): Promise<Solicitacao> 
         false,
         dados.observacoes || null,
         'TEMP', // placeholder, será atualizado com o protocolo real
+        dados.email || null,
       ]
     );
 
@@ -283,8 +287,8 @@ export async function criarAdmin(dados: CriarSolicitacaoAdminInput): Promise<Sol
       `INSERT INTO solicitacoes (
         codigo_beneficiario, nome_beneficiario, cpf_cnpj, plano,
         tipo_exame, nome_exame, prestador_nome, prestador_endereco,
-        status, enviado_crm, observacoes, protocolo
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        status, enviado_crm, observacoes, protocolo, email
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *`,
       [
         dados.codigoBeneficiario,
@@ -299,6 +303,7 @@ export async function criarAdmin(dados: CriarSolicitacaoAdminInput): Promise<Sol
         false,
         dados.observacoes || null,
         'TEMP',
+        dados.email || null,
       ]
     );
 

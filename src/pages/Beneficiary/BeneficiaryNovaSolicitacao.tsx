@@ -1,11 +1,14 @@
-import { useState, useRef, type FormEvent, type ChangeEvent } from 'react';
+import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { getDadosBeneficiario } from '../../services/api';
 import providersData from '../../data/providers.json';
 
 const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || '/api';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const TIPO_EXAME_OPTIONS = [
   'Exame laboratorial',
@@ -49,6 +52,10 @@ export default function BeneficiaryNovaSolicitacao() {
   const [tipoExame, setTipoExame] = useState('');
   const [nomeExame, setNomeExame] = useState('');
   const [prestador, setPrestador] = useState('');
+  const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [profileEmail, setProfileEmail] = useState('');
+  const emailTouchedRef = useRef(false);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -56,6 +63,28 @@ export default function BeneficiaryNovaSolicitacao() {
   const [successData, setSuccessData] = useState<{ numeroInterno: number } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Pré-preenche o email com o cadastrado no perfil do beneficiário.
+  // Falhas são ignoradas: o beneficiário pode digitar o email manualmente.
+  const parse = session?.parse;
+  const codigo = session?.codigo;
+  useEffect(() => {
+    if (!parse || !codigo) return;
+    let cancelled = false;
+    getDadosBeneficiario({ parse, codigo })
+      .then((dados) => {
+        const cadastrado = (dados.Email ?? '').trim();
+        if (cancelled || !EMAIL_REGEX.test(cadastrado)) return;
+        setProfileEmail(cadastrado);
+        if (!emailTouchedRef.current) {
+          setEmail(cadastrado);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [parse, codigo]);
 
   // Redirect if not authenticated
   if (!session || !session.isAuthenticated) {
@@ -89,6 +118,18 @@ export default function BeneficiaryNovaSolicitacao() {
     e.preventDefault();
     setSubmitError(null);
 
+    // Validate email
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setEmailError('É obrigatório informar um email para contato.');
+      return;
+    }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setEmailError('Informe um email válido.');
+      return;
+    }
+    setEmailError(null);
+
     // Validate file presence
     if (!file) {
       setFileError('É obrigatório anexar o pedido médico.');
@@ -109,6 +150,7 @@ export default function BeneficiaryNovaSolicitacao() {
       formData.append('tipoExame', tipoExame);
       formData.append('nomeExame', nomeExame);
       formData.append('prestadorNome', prestador);
+      formData.append('email', trimmedEmail);
       formData.append('codigoBeneficiario', session!.codigo);
       formData.append('nomeBeneficiario', session!.nome);
       formData.append('cpfCnpj', session!.cpfCnpj);
@@ -186,6 +228,9 @@ export default function BeneficiaryNovaSolicitacao() {
                   setTipoExame('');
                   setNomeExame('');
                   setPrestador('');
+                  setEmail(profileEmail);
+                  setEmailError(null);
+                  emailTouchedRef.current = false;
                   setFile(null);
                   setFileError(null);
                   if (fileInputRef.current) {
@@ -273,6 +318,40 @@ export default function BeneficiaryNovaSolicitacao() {
               ))}
               <option value="Outros">Outros</option>
             </select>
+          </div>
+
+          {/* Email de contato */}
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+              Email para contato <span className="text-red-500">*</span>
+            </label>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => {
+                emailTouchedRef.current = true;
+                setEmail(e.target.value);
+                if (emailError) setEmailError(null);
+              }}
+              required
+              maxLength={254}
+              autoComplete="email"
+              placeholder="seuemail@exemplo.com"
+              aria-invalid={emailError ? true : undefined}
+              aria-describedby={emailError ? 'email-error' : undefined}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
+            />
+            {profileEmail && email === profileEmail && !emailError && (
+              <p className="mt-1 text-xs text-gray-500">
+                Preenchido com o email do seu cadastro. Altere se quiser receber em outro endereço.
+              </p>
+            )}
+            {emailError && (
+              <p id="email-error" className="mt-1 text-sm text-red-600" role="alert">
+                {emailError}
+              </p>
+            )}
           </div>
 
           {/* Pedido médico (upload) */}
