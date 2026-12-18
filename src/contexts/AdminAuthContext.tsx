@@ -145,6 +145,10 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         return { success: false, error: 'Credenciais inválidas' };
       }
 
+      if (response.status >= 500) {
+        return { success: false, error: 'Servidor indisponível no momento. Tente novamente em alguns minutos.' };
+      }
+
       if (!response.ok) {
         return { success: false, error: 'Erro ao realizar login. Tente novamente.' };
       }
@@ -159,7 +163,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       setSession(newSession);
       return { success: true };
     } catch {
-      return { success: false, error: 'Erro de conexão. Verifique sua rede e tente novamente.' };
+      return { success: false, error: 'Não foi possível conectar ao servidor. Verifique sua rede ou tente novamente em alguns minutos.' };
     } finally {
       setIsLoading(false);
     }
