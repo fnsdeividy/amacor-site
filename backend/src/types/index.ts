@@ -22,6 +22,7 @@ export interface Solicitacao {
   nomeBeneficiario: string;
   cpfCnpj: string;
   email: string | null;
+  telefone: string | null;
   plano: string;
   tipoExame: string;
   nomeExame: string;

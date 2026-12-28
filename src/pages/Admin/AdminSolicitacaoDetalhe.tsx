@@ -31,6 +31,7 @@ interface SolicitacaoDetalhe {
   nomeBeneficiario: string;
   cpfCnpj: string;
   email: string | null;
+  telefone: string | null;
   plano: string;
   tipoExame: string;
   nomeExame: string;
@@ -622,6 +623,10 @@ export default function AdminSolicitacaoDetalhe() {
               <div>
                 <p className="text-xs text-warm-500 mb-0.5">CPF/CNPJ</p>
                 <p className="text-sm font-medium text-warm-800">{solicitacao.cpfCnpj}</p>
+              </div>
+              <div>
+                <p className="text-xs text-warm-500 mb-0.5">Telefone</p>
+                <p className="text-sm font-medium text-warm-800">{solicitacao.telefone || '—'}</p>
               </div>
               <div>
                 <p className="text-xs text-warm-500 mb-0.5">Email</p>

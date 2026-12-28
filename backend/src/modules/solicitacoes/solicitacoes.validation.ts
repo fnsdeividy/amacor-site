@@ -149,6 +149,15 @@ export function validateCriarSolicitacaoAdmin(body: unknown): ValidationResult {
     campos.email = erroEmailAdmin;
   }
 
+  // Telefone é opcional no balcão
+  if (data.telefone !== undefined && data.telefone !== null && data.telefone !== '') {
+    if (typeof data.telefone !== 'string') {
+      campos.telefone = 'Telefone deve ser texto';
+    } else if (data.telefone.trim().length > 30) {
+      campos.telefone = 'Telefone deve ter no máximo 30 caracteres';
+    }
+  }
+
   if (data.plano !== undefined && data.plano !== null && data.plano !== '') {
     if (typeof data.plano !== 'string') {
       campos.plano = 'Plano deve ser texto';

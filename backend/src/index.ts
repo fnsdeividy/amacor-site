@@ -9,6 +9,7 @@ import solicitacoesRouter from './modules/solicitacoes/solicitacoes.controller';
 import crmRouter from './modules/crm/crm.controller';
 import anexosRouter from './modules/anexos/anexos.controller';
 import contatoRouter from './modules/contato/contato.controller';
+import beneficiariosRouter from './modules/beneficiarios/beneficiarios.controller';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -33,6 +34,8 @@ app.use('/api/crm', crmRouter);
 app.use('/api/anexos', anexosRouter);
 
 app.use('/api/contato', contatoRouter);
+
+app.use('/api/beneficiarios', beneficiariosRouter);
 
 // Error handler (deve ser registrado após todas as rotas)
 app.use(errorHandler);
