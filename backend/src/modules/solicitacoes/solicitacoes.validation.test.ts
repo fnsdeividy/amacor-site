@@ -50,3 +50,19 @@ describe('validateCriarSolicitacaoAdmin — email', () => {
     );
   });
 });
+
+describe('validateCriarSolicitacaoAdmin — telefone', () => {
+  it('telefone é opcional e aceita formatos livres', () => {
+    expect(validateCriarSolicitacaoAdmin({ ...base, telefone: '' })).toEqual({ valid: true });
+    expect(validateCriarSolicitacaoAdmin({ ...base, telefone: '(21) 99999-0000' })).toEqual({ valid: true });
+  });
+
+  it('rejeita telefone acima de 30 caracteres ou que não é texto', () => {
+    expect(validateCriarSolicitacaoAdmin({ ...base, telefone: '9'.repeat(31) }).campos?.telefone).toBe(
+      'Telefone deve ter no máximo 30 caracteres'
+    );
+    expect(validateCriarSolicitacaoAdmin({ ...base, telefone: ['1', '2'] }).campos?.telefone).toBe(
+      'Telefone deve ser texto'
+    );
+  });
+});

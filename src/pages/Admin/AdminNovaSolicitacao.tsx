@@ -27,7 +27,34 @@ interface FileValidationError {
   message: string;
 }
 
+/** Campos preenchidos a partir do cadastro do beneficiário no SICCADA. */
+interface CamposBeneficiario {
+  nome: string;
+  cpfCnpj: string;
+  plano: string;
+  telefone: string;
+  email: string;
+}
+
+interface BeneficiarioResponse extends CamposBeneficiario {
+  codigo: string;
+  emailDoResponsavel: boolean;
+  ativo: boolean;
+}
+
+type Consulta =
+  | { estado: 'ocioso' | 'buscando' | 'nao_encontrado' }
+  | { estado: 'encontrado'; ativo: boolean; emailDoResponsavel: string | null }
+  | { estado: 'erro'; mensagem: string };
+
+const CAMPOS_VAZIOS: CamposBeneficiario = { nome: '', cpfCnpj: '', plano: '', telefone: '', email: '' };
+
 // --- Helpers ---
+
+/** Aplica a máscara da carteirinha (XXX.XXXXXX-XX) quando vêm só os 11 dígitos. */
+function formatarCodigo(value: string): string {
+  return value.trim().replace(/^(\d{3})(\d{6})(\d{2})$/, '$1.$2-$3');
+}
 
 function validateFile(file: File): FileValidationError | null {
   if (!ALLOWED_TYPES.includes(file.type)) {
@@ -56,6 +83,8 @@ export default function AdminNovaSolicitacao() {
   const [nomeBeneficiario, setNomeBeneficiario] = useState('');
   const [cpfCnpj, setCpfCnpj] = useState('');
   const [plano, setPlano] = useState('');
+  const [telefone, setTelefone] = useState('');
+  const [email, setEmail] = useState('');
   const [tipoExame, setTipoExame] = useState('');
   const [nomeExame, setNomeExame] = useState('');
   const [prestador, setPrestador] = useState('');
@@ -69,7 +98,89 @@ export default function AdminNovaSolicitacao() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{ protocolo: string; numeroInterno: number } | null>(null);
 
+  // Consulta do beneficiário no SICCADA
+  const [consulta, setConsulta] = useState<Consulta>({ estado: 'ocioso' });
+  const consultaIdRef = useRef(0); // descarta respostas de um código já trocado
+  const preenchidoRef = useRef<CamposBeneficiario>(CAMPOS_VAZIOS);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  /**
+   * Preenche os campos com o cadastro. O que o cadastro não tem fica como o
+   * atendente digitou, mas o que veio do beneficiário anterior é apagado.
+   */
+  function preencherBeneficiario(dados: CamposBeneficiario) {
+    const anterior = preenchidoRef.current;
+    preenchidoRef.current = dados;
+    const valor = (campo: keyof CamposBeneficiario) => (atual: string) =>
+      dados[campo] || (atual === anterior[campo] ? '' : atual);
+    setNomeBeneficiario(valor('nome'));
+    setCpfCnpj(valor('cpfCnpj'));
+    setPlano(valor('plano'));
+    setTelefone(valor('telefone'));
+    setEmail(valor('email'));
+  }
+
+  function handleCodigoChange(value: string) {
+    setCodigoBeneficiario(value);
+    consultaIdRef.current += 1;
+    setConsulta({ estado: 'ocioso' });
+    // Na hora, e não só na próxima busca: Enter envia o formulário sem sair do campo
+    preencherBeneficiario(CAMPOS_VAZIOS);
+  }
+
+  async function buscarBeneficiario() {
+    const codigo = formatarCodigo(codigoBeneficiario);
+    setCodigoBeneficiario(codigo);
+    if (!codigo || !session?.token || (consulta.estado !== 'ocioso' && consulta.estado !== 'erro')) return;
+
+    const consultaId = ++consultaIdRef.current;
+    setConsulta({ estado: 'buscando' });
+
+    let resultado: Consulta;
+    let dados: BeneficiarioResponse | null = null;
+    try {
+      const response = await fetch(`${API_BASE_URL}/beneficiarios/consulta`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${session.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ codigo }),
+      });
+      if (response.status === 404) {
+        resultado = { estado: 'nao_encontrado' };
+      } else if (response.status === 401) {
+        resultado = { estado: 'erro', mensagem: 'Sessão expirada. Faça login novamente.' };
+      } else if (!response.ok) {
+        throw new Error('Falha na consulta');
+      } else {
+        dados = (await response.json()) as BeneficiarioResponse;
+        resultado = {
+          estado: 'encontrado',
+          ativo: dados.ativo,
+          emailDoResponsavel: dados.emailDoResponsavel ? dados.email : null,
+        };
+      }
+    } catch {
+      resultado = {
+        estado: 'erro',
+        mensagem: 'Não foi possível buscar os dados agora. Preencha manualmente.',
+      };
+    }
+
+    if (consultaId !== consultaIdRef.current) return;
+    setConsulta(resultado);
+    if (dados) {
+      preencherBeneficiario({
+        nome: dados.nome,
+        cpfCnpj: dados.cpfCnpj,
+        plano: dados.plano,
+        telefone: dados.telefone,
+        email: dados.email,
+      });
+    }
+  }
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     setFileError(null);
@@ -119,6 +230,12 @@ export default function AdminNovaSolicitacao() {
       formData.append('nomeBeneficiario', nomeBeneficiario.trim());
       formData.append('cpfCnpj', cpfCnpj.trim());
       formData.append('plano', plano.trim());
+      if (telefone.trim()) {
+        formData.append('telefone', telefone.trim());
+      }
+      if (email.trim()) {
+        formData.append('email', email.trim());
+      }
       formData.append('tipoExame', tipoExame);
       formData.append('nomeExame', nomeExame.trim());
       formData.append('prestadorNome', prestador);
@@ -208,6 +325,10 @@ export default function AdminNovaSolicitacao() {
                   setNomeBeneficiario('');
                   setCpfCnpj('');
                   setPlano('');
+                  setTelefone('');
+                  setEmail('');
+                  setConsulta({ estado: 'ocioso' });
+                  preenchidoRef.current = CAMPOS_VAZIOS;
                   setTipoExame('');
                   setNomeExame('');
                   setPrestador('');
@@ -269,12 +390,27 @@ export default function AdminNovaSolicitacao() {
                   id="codigoBeneficiario"
                   type="text"
                   value={codigoBeneficiario}
-                  onChange={(e) => setCodigoBeneficiario(e.target.value)}
+                  onChange={(e) => handleCodigoChange(e.target.value)}
+                  onBlur={buscarBeneficiario}
                   required
                   maxLength={20}
-                  placeholder="Ex: 12345"
+                  autoComplete="off"
+                  placeholder="000.000000-00"
+                  aria-describedby="codigo-consulta"
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
                 />
+                <p id="codigo-consulta" role="status" className="mt-1 text-xs text-gray-500">
+                  {consulta.estado === 'ocioso' && 'Os dados são preenchidos ao sair do campo.'}
+                  {consulta.estado === 'buscando' && 'Buscando beneficiário...'}
+                  {consulta.estado === 'encontrado' && consulta.ativo && (
+                    <span className="text-green-700">Beneficiário encontrado. Confira os dados.</span>
+                  )}
+                  {consulta.estado === 'encontrado' && !consulta.ativo && (
+                    <span className="text-red-600">Atenção: beneficiário excluído do plano.</span>
+                  )}
+                  {consulta.estado === 'nao_encontrado' && 'Código não encontrado. Preencha os dados manualmente.'}
+                  {consulta.estado === 'erro' && <span className="text-red-600">{consulta.mensagem}</span>}
+                </p>
               </div>
 
               {/* Nome do Beneficiário */}
@@ -325,6 +461,43 @@ export default function AdminNovaSolicitacao() {
                   placeholder="Ex: Exclusivo I"
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
                 />
+              </div>
+
+              {/* Telefone */}
+              <div>
+                <label htmlFor="telefone" className="block text-sm font-medium text-gray-700 mb-1">
+                  Telefone
+                </label>
+                <input
+                  id="telefone"
+                  type="tel"
+                  value={telefone}
+                  onChange={(e) => setTelefone(e.target.value)}
+                  maxLength={30}
+                  autoComplete="off"
+                  placeholder="(21) 90000-0000"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
+                />
+              </div>
+
+              {/* Email */}
+              <div>
+                <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+                  Email
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  maxLength={254}
+                  autoComplete="off"
+                  placeholder="cliente@exemplo.com"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
+                />
+                {consulta.estado === 'encontrado' && consulta.emailDoResponsavel && consulta.emailDoResponsavel === email && (
+                  <p className="mt-1 text-xs text-gray-500">Este email é do responsável pelo contrato.</p>
+                )}
               </div>
             </div>
           </fieldset>

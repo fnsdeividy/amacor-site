@@ -296,6 +296,9 @@ router.post(
         email: req.body.email
           ? (req.body.email as string).trim()
           : undefined,
+        telefone: req.body.telefone
+          ? (req.body.telefone as string).trim()
+          : undefined,
         plano: req.body.plano
           ? (req.body.plano as string).trim()
           : '',
